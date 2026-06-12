@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Миний эд зүйлс хаана байна?</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+        }
+        #app {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            min-height: 100vh;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        h1 {
+            font-size: 24px;
+            text-align: center;
+            color: #2c3e50;
+        }
+        .view {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .active {
+            display: flex;
+        }
+        .btn {
+            padding: 15px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: bold;
+        }
+        .btn-item { background-color: #3498db; color: white; }
+        .btn-item:active { background-color: #2980b9; }
+        
+        .btn-add { background-color: #2ecc71; color: white; border: 2px dashed #27ae60; }
+        .btn-add:active { background-color: #27ae60; }
+
+        .btn-found { background-color: #2ecc71; color: white; }
+        .btn-not-found { background-color: #e74c3c; color: white; }
+        .btn-cancel { background-color: #95a5a6; color: white; }
+
+        .location-card {
+            background: #ecf0f1;
+            padding: 30px 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .location-name {
+            font-size: 22px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        input[type="text"] {
+            padding: 15px;
+            font-size: 16px;
+            border: 1px solid #bdc3c7;
+            border-radius: 8px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        #loading-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="loading-overlay">Өгөгдлийг татаж байна...</div>
+
+    <div id="view-items" class="view">
+        <h1>Юу хайж байгаа вэ?</h1>
+        <div id="items-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        <button class="btn btn-add" onclick="promptNewItem()">+ Шинэ зүйл нэмэх</button>
+    </div>
+
+    <div id="view-search" class="view">
+        <h1 id="search-title">Хайж байна...</h1>
+        <div class="location-card">
+            <div style="font-size: 14px; color: #7f8c8d;">Энд байж магадгүй:</div>
+            <div id="current-location-name" class="location-name">...</div>
+        </div>
+        <button class="btn btn-found" onclick="markAsFound()">Олдлоо! Энд байна</button>
+        <button class="btn btn-not-found" onclick="nextLocation()">Энд алга</button>
+        <button class="btn btn-cancel" onclick="showView('view-items')">Буцах</button>
+    </div>
+
+    <div id="view-add-location" class="view">
+        <h1>Бүх газрыг шалгалаа</h1>
+        <p style="text-align: center;">Өөр хаанаас олдсон бэ? Шинэ байршлаа оруулна уу.</p>
+        <input type="text" id="new-location-input" placeholder="Жишээ нь: Аж
