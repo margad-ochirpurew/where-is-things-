@@ -5,88 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Миний эд зүйлс хаана байна?</title>
     <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f4f7f6;
-            color: #333;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-        }
-        #app {
-            width: 100%;
-            max-width: 400px;
-            background: white;
-            min-height: 100vh;
-            padding: 20px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            position: relative;
-        }
-        h1 {
-            font-size: 24px;
-            text-align: center;
-            color: #2c3e50;
-        }
-        .view {
-            display: none;
-            flex-direction: column;
-            gap: 15px;
-        }
-        .active {
-            display: flex;
-        }
-        .btn {
-            padding: 15px;
-            font-size: 16px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: 0.2s;
-            font-weight: bold;
-        }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; margin: 0; }
+        #app { width: 100%; max-width: 400px; background: white; min-height: 100vh; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); position: relative; }
+        h1 { font-size: 24px; text-align: center; color: #2c3e50; }
+        .view { display: none; flex-direction: column; gap: 15px; }
+        .active { display: flex; }
+        .btn { padding: 15px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
         .btn-item { background-color: #3498db; color: white; }
-        .btn-item:active { background-color: #2980b9; }
-        
-        .btn-add { background-color: #2ecc71; color: white; border: 2px dashed #27ae60; }
-        .btn-add:active { background-color: #27ae60; }
-
+        .btn-add { background-color: white; color: #27ae60; border: 2px dashed #27ae60; }
         .btn-found { background-color: #2ecc71; color: white; }
         .btn-not-found { background-color: #e74c3c; color: white; }
         .btn-cancel { background-color: #95a5a6; color: white; }
-
-        .location-card {
-            background: #ecf0f1;
-            padding: 30px 20px;
-            border-radius: 10px;
-            text-align: center;
-            margin: 20px 0;
-        }
-        .location-name {
-            font-size: 22px;
-            font-weight: bold;
-            color: #2c3e50;
-            margin-bottom: 10px;
-        }
-        input[type="text"] {
-            padding: 15px;
-            font-size: 16px;
-            border: 1px solid #bdc3c7;
-            border-radius: 8px;
-            width: 100%;
-            box-sizing: border-box;
-        }
-        #loading-overlay {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255,255,255,0.9);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-weight: bold;
-            font-size: 18px;
-            z-index: 10;
-        }
+        .location-card { background: #ecf0f1; padding: 30px 20px; border-radius: 10px; text-align: center; margin: 20px 0; }
+        .location-name { font-size: 22px; font-weight: bold; color: #2c3e50; margin-bottom: 10px; }
+        input[type="text"] { padding: 15px; font-size: 16px; border: 1px solid #bdc3c7; border-radius: 8px; width: 100%; box-sizing: border-box; }
+        #loading-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 18px; z-index: 10; }
     </style>
 </head>
 <body>
@@ -114,4 +47,161 @@
     <div id="view-add-location" class="view">
         <h1>Бүх газрыг шалгалаа</h1>
         <p style="text-align: center;">Өөр хаанаас олдсон бэ? Шинэ байршлаа оруулна уу.</p>
-        <input type="text" id="new-location-input" placeholder="Жишээ нь: Аж
+        <input type="text" id="new-location-input" placeholder="Жишээ нь: Ажлын ширээ...">
+        <button class="btn btn-found" onclick="addNewLocation()">Хадгалах</button>
+        <button class="btn btn-cancel" onclick="showView('view-items')">Буцах</button>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+    // Таны Firebase тохиргоо
+    const firebaseConfig = {
+      apiKey: "AIzaSyBp50ivB1Fy3stRI-oKtYs8bD4Xo3yZB1M",
+      authDomain: "smart-invitations.firebaseapp.com",
+      projectId: "smart-invitations",
+      storageBucket: "smart-invitations.firebasestorage.app",
+      messagingSenderId: "767788834148",
+      appId: "1:767788834148:web:19fe264b2669bf3c93ee71"
+    };
+
+    // Firebase эхлүүлэх
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const dbRef = db.collection("ItemFinderAppCollection").doc("MyPersonalItems");
+
+    const defaultData = {
+        "item_phone": { name: "Утас", locations: { "loc_1": { name: "Зурагтны тавиур", count: 3 }, "loc_2": { name: "Үүдний шүүгээ", count: 1 } } },
+        "item_keys": { name: "Түлхүүр", locations: {} },
+        "item_vape": { name: "Вэйп", locations: {} },
+        "item_card": { name: "Картны сав", locations: {} }
+    };
+
+    let dbData = {};
+    let currentItemId = null;
+    let sortedLocations = [];
+    let currentLocationIndex = 0;
+
+    async function loadData() {
+        try {
+            const docSnap = await dbRef.get();
+            if (docSnap.exists) {
+                dbData = docSnap.data();
+            } else {
+                dbData = defaultData;
+                await dbRef.set(dbData);
+            }
+            document.getElementById('loading-overlay').style.display = 'none';
+            showView('view-items');
+        } catch (error) {
+            console.error("Өгөгдөл татахад алдаа гарлаа:", error);
+            document.getElementById('loading-overlay').innerText = 'Алдаа гарлаа! F12 дарж Console-ийг шалгана уу.';
+        }
+    }
+
+    async function saveToDB() {
+        try {
+            await dbRef.set(dbData);
+        } catch (error) {
+            console.error("Хадгалахад алдаа гарлаа:", error);
+        }
+    }
+
+    function showView(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+        if(viewId === 'view-items') renderItems();
+    }
+
+    function renderItems() {
+        const container = document.getElementById('items-container');
+        container.innerHTML = '';
+        for (const [id, item] of Object.entries(dbData)) {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-item';
+            btn.innerText = item.name;
+            btn.onclick = () => startSearch(id);
+            container.appendChild(btn);
+        }
+    }
+
+    async function promptNewItem() {
+        const name = prompt("Шинээр хайх эд зүйлийн нэрийг оруулна уу (Жишээ нь: Түрийвч):");
+        if (name && name.trim() !== '') {
+            const newId = 'item_' + Date.now();
+            dbData[newId] = { name: name.trim(), locations: {} };
+            await saveToDB();
+            renderItems();
+        }
+    }
+
+    function startSearch(itemId) {
+        currentItemId = itemId;
+        const item = dbData[itemId];
+        document.getElementById('search-title').innerText = item.name + " хайж байна...";
+
+        sortedLocations = Object.entries(item.locations)
+            .sort((a, b) => b[1].count - a[1].count)
+            .map(entry => ({ id: entry[0], ...entry[1] }));
+
+        currentLocationIndex = 0;
+        
+        if (sortedLocations.length > 0) {
+            showLocation();
+            showView('view-search');
+        } else {
+            showView('view-add-location');
+        }
+    }
+
+    function showLocation() {
+        const loc = sortedLocations[currentLocationIndex];
+        document.getElementById('current-location-name').innerText = loc.name;
+    }
+
+    function nextLocation() {
+        currentLocationIndex++;
+        if (currentLocationIndex < sortedLocations.length) {
+            showLocation();
+        } else {
+            document.getElementById('new-location-input').value = '';
+            showView('view-add-location');
+        }
+    }
+
+    async function markAsFound() {
+        const locId = sortedLocations[currentLocationIndex].id;
+        dbData[currentItemId].locations[locId].count += 1;
+        await saveToDB();
+        alert("Ашгүй дээ! Олдсон байршлыг үүлэн серверт хадгаллаа.");
+        showView('view-items');
+    }
+
+    async function addNewLocation() {
+        const input = document.getElementById('new-location-input');
+        const locName = input.value.trim();
+        
+        if (locName === '') {
+            alert("Байршлын нэрийг оруулна уу!");
+            return;
+        }
+
+        const newLocId = 'loc_' + Date.now();
+        dbData[currentItemId].locations[newLocId] = { name: locName, count: 1 };
+        
+        document.getElementById('loading-overlay').style.display = 'flex';
+        document.getElementById('loading-overlay').innerText = 'Хадгалж байна...';
+        
+        await saveToDB();
+        
+        document.getElementById('loading-overlay').style.display = 'none';
+        alert(`"${locName}" байршлыг амжилттай хадгаллаа!`);
+        showView('view-items');
+    }
+
+    window.onload = loadData;
+</script>
+</body>
+</html>
