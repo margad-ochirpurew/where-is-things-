@@ -6,7 +6,7 @@
     <title>Миний эд зүйлс хаана байна?</title>
     <style>
         body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; margin: 0; }
-        #app { width: 100%; max-width: 400px; background: white; min-height: 100vh; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); position: relative; }
+        #app { width: 100%; max-width: 400px; background: white; min-height: 100vh; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); position: relative; box-sizing: border-box; }
         h1 { font-size: 24px; text-align: center; color: #2c3e50; }
         .view { display: none; flex-direction: column; gap: 15px; }
         .active { display: flex; }
@@ -16,21 +16,34 @@
         .btn-found { background-color: #2ecc71; color: white; }
         .btn-not-found { background-color: #e74c3c; color: white; }
         .btn-cancel { background-color: #95a5a6; color: white; }
+        .btn-logout { background-color: transparent; color: #e74c3c; border: 1px solid #e74c3c; margin-top: 20px; }
         .location-card { background: #ecf0f1; padding: 30px 20px; border-radius: 10px; text-align: center; margin: 20px 0; }
         .location-name { font-size: 22px; font-weight: bold; color: #2c3e50; margin-bottom: 10px; }
-        input[type="text"] { padding: 15px; font-size: 16px; border: 1px solid #bdc3c7; border-radius: 8px; width: 100%; box-sizing: border-box; }
-        #loading-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 18px; z-index: 10; }
+        input { padding: 15px; font-size: 16px; border: 1px solid #bdc3c7; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+        #loading-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 18px; z-index: 10; flex-direction: column; }
     </style>
 </head>
 <body>
 
 <div id="app">
-    <div id="loading-overlay">Өгөгдлийг татаж байна...</div>
+    <div id="loading-overlay">Түр хүлээнэ үү...</div>
+
+    <div id="view-auth" class="view">
+        <h1>Та хэн бэ?</h1>
+        <p style="text-align: center; color: #7f8c8d; font-size: 14px; margin-top: -10px;">Нэр, нууц үгээ оруулаад л шууд ашиглаарай.</p>
+        
+        <input type="text" id="auth-username" placeholder="Нэрээ оруулна уу (Жишээ нь: Батаа)">
+        <input type="password" id="auth-password" placeholder="Нууц үг (6-аас дээш тэмдэгт)">
+        
+        <button class="btn btn-found" onclick="login()">Нэвтрэх</button>
+        <button class="btn btn-add" onclick="register()">Шинээр бүртгүүлэх</button>
+    </div>
 
     <div id="view-items" class="view">
         <h1>Юу хайж байгаа вэ?</h1>
         <div id="items-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
         <button class="btn btn-add" onclick="promptNewItem()">+ Шинэ зүйл нэмэх</button>
+        <button class="btn btn-logout" onclick="logout()">Системээс гарах</button>
     </div>
 
     <div id="view-search" class="view">
@@ -54,6 +67,7 @@
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
 <script>
@@ -69,13 +83,15 @@
 
     // Firebase эхлүүлэх
     firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
     const db = firebase.firestore();
-    const dbRef = db.collection("ItemFinderAppCollection").doc("MyPersonalItems");
+    
+    let dbRef = null; 
+    let currentUser = null;
 
     const defaultData = {
-        "item_phone": { name: "Утас", locations: { "loc_1": { name: "Зурагтны тавиур", count: 3 }, "loc_2": { name: "Үүдний шүүгээ", count: 1 } } },
+        "item_phone": { name: "Утас", locations: {} },
         "item_keys": { name: "Түлхүүр", locations: {} },
-        "item_vape": { name: "Вэйп", locations: {} },
         "item_card": { name: "Картны сав", locations: {} }
     };
 
@@ -83,6 +99,67 @@
     let currentItemId = null;
     let sortedLocations = [];
     let currentLocationIndex = 0;
+
+    // --- Нэвтрэх систем (Auth) ---
+    
+    // Хэрэглэгч нэвтэрсэн эсэхийг шалгах
+    auth.onAuthStateChanged(user => {
+        if (user) {
+            // Хэрэглэгч нэвтэрсэн байна
+            currentUser = user;
+            // Тухайн хүний тусгай датабааз руу заах (user.uid нь хэрэглэгч бүрд дахин давтагдашгүй код байна)
+            dbRef = db.collection("ItemFinderAppCollection").doc(user.uid);
+            loadData();
+        } else {
+            // Нэвтрээгүй байна
+            currentUser = null;
+            document.getElementById('loading-overlay').style.display = 'none';
+            showView('view-auth');
+        }
+    });
+
+    // Нэрнээс имэйл үүсгэх (Цаанаа далд ажиллана)
+    function getFakeEmail() {
+        const username = document.getElementById('auth-username').value.trim().toLowerCase();
+        return username + "@finder.mn";
+    }
+
+    async function register() {
+        const email = getFakeEmail();
+        const password = document.getElementById('auth-password').value;
+        if (email === "@finder.mn" || password.length < 6) {
+            alert("Нэрээ оруулаад, нууц үгээ 6-аас дээш тэмдэгттэй хийнэ үү!"); return;
+        }
+        try {
+            document.getElementById('loading-overlay').style.display = 'flex';
+            await auth.createUserWithEmailAndPassword(email, password);
+        } catch (error) {
+            document.getElementById('loading-overlay').style.display = 'none';
+            alert("Бүртгүүлэхэд алдаа гарлаа. (Энэ нэр бүртгэлтэй байж магадгүй)");
+            console.error(error);
+        }
+    }
+
+    async function login() {
+        const email = getFakeEmail();
+        const password = document.getElementById('auth-password').value;
+        if (email === "@finder.mn" || password === "") {
+            alert("Нэр, нууц үгээ оруулна уу!"); return;
+        }
+        try {
+            document.getElementById('loading-overlay').style.display = 'flex';
+            await auth.signInWithEmailAndPassword(email, password);
+        } catch (error) {
+            document.getElementById('loading-overlay').style.display = 'none';
+            alert("Нэр эсвэл нууц үг буруу байна!");
+        }
+    }
+
+    function logout() {
+        auth.signOut();
+    }
+
+    // --- Үндсэн өгөгдлийн функцүүд ---
 
     async function loadData() {
         try {
@@ -96,8 +173,8 @@
             document.getElementById('loading-overlay').style.display = 'none';
             showView('view-items');
         } catch (error) {
-            console.error("Өгөгдөл татахад алдаа гарлаа:", error);
-            document.getElementById('loading-overlay').innerText = 'Алдаа гарлаа! F12 дарж Console-ийг шалгана уу.';
+            console.error(error);
+            alert("Өгөгдөл татахад алдаа гарлаа!");
         }
     }
 
@@ -128,7 +205,7 @@
     }
 
     async function promptNewItem() {
-        const name = prompt("Шинээр хайх эд зүйлийн нэрийг оруулна уу (Жишээ нь: Түрийвч):");
+        const name = prompt("Шинээр хайх эд зүйлийн нэрийг оруулна уу:");
         if (name && name.trim() !== '') {
             const newId = 'item_' + Date.now();
             dbData[newId] = { name: name.trim(), locations: {} };
@@ -175,7 +252,7 @@
         const locId = sortedLocations[currentLocationIndex].id;
         dbData[currentItemId].locations[locId].count += 1;
         await saveToDB();
-        alert("Ашгүй дээ! Олдсон байршлыг үүлэн серверт хадгаллаа.");
+        alert("Олдсон байршлыг хадгаллаа.");
         showView('view-items');
     }
 
@@ -184,24 +261,20 @@
         const locName = input.value.trim();
         
         if (locName === '') {
-            alert("Байршлын нэрийг оруулна уу!");
-            return;
+            alert("Байршлын нэрийг оруулна уу!"); return;
         }
 
         const newLocId = 'loc_' + Date.now();
         dbData[currentItemId].locations[newLocId] = { name: locName, count: 1 };
         
         document.getElementById('loading-overlay').style.display = 'flex';
-        document.getElementById('loading-overlay').innerText = 'Хадгалж байна...';
-        
         await saveToDB();
-        
         document.getElementById('loading-overlay').style.display = 'none';
+        
         alert(`"${locName}" байршлыг амжилттай хадгаллаа!`);
         showView('view-items');
     }
 
-    window.onload = loadData;
 </script>
 </body>
 </html>
